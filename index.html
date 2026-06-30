@@ -1,0 +1,1570 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>India Route Optimizer</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Segoe UI',system-ui,sans-serif;height:100vh;display:flex;flex-direction:column;background:#0f172a;color:#e2e8f0;overflow:hidden}
+
+/* HEADER */
+#hdr{background:#1e293b;padding:10px 16px;display:flex;align-items:center;gap:12px;border-bottom:1px solid #334155;flex-shrink:0}
+#hdr h1{font-size:17px;font-weight:700;color:#38bdf8}
+#hdr .sub{font-size:12px;color:#64748b}
+#loc-badge{margin-left:auto;background:#0ea5e920;color:#38bdf8;border:1px solid #0ea5e940;padding:3px 10px;border-radius:99px;font-size:12px;font-weight:600}
+
+/* LAYOUT */
+#main{display:flex;flex:1;overflow:hidden}
+
+/* LEFT PANEL */
+#lp{width:360px;min-width:300px;background:#1e293b;display:flex;flex-direction:column;border-right:1px solid #334155;overflow:hidden}
+.ps{padding:12px 14px;border-bottom:1px solid #2d3748;flex-shrink:0}
+.ps h3{font-size:10px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.08em;margin-bottom:10px}
+
+/* TABS */
+.tbg{display:flex;gap:2px;margin-bottom:10px;background:#0f172a;padding:3px;border-radius:8px}
+.tb{flex:1;padding:5px 4px;text-align:center;font-size:12px;cursor:pointer;border-radius:6px;color:#64748b;transition:all .15s;user-select:none}
+.tb.on{background:#0ea5e9;color:#fff;font-weight:600}
+.tc{display:none}
+.tc.on{display:block}
+
+/* INPUTS */
+input,textarea,select{width:100%;padding:7px 10px;background:#0f172a;border:1px solid #334155;border-radius:6px;color:#e2e8f0;font-size:13px;outline:none;transition:border-color .15s}
+input:focus,textarea:focus{border-color:#0ea5e9}
+textarea{resize:vertical;font-family:monospace;font-size:12px;line-height:1.5}
+.row{display:flex;gap:8px;margin-bottom:8px}
+.row>*{flex:1}
+lbl,.lbl{font-size:11px;color:#94a3b8;margin-bottom:4px;display:block}
+
+/* BUTTONS */
+.btn{padding:7px 12px;border:none;border-radius:6px;cursor:pointer;font-size:13px;font-weight:500;transition:all .15s;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;gap:5px}
+.btn:active{transform:scale(.97)}
+.bp{background:#0ea5e9;color:#fff}.bp:hover{background:#0284c7}
+.bs{background:#334155;color:#e2e8f0}.bs:hover{background:#475569}
+.bg{background:#10b981;color:#fff}.bg:hover{background:#059669}
+.br{background:#ef4444;color:#fff}.br:hover{background:#dc2626}
+.bw{background:#f59e0b;color:#fff}.bw:hover{background:#d97706}
+.bfull{width:100%}
+.bsm{padding:4px 8px;font-size:11px}
+
+/* LOCATION LIST */
+#ll{flex:1;overflow-y:auto;padding:8px}
+.li{background:#0f172a;border:1px solid #2d3748;border-radius:8px;padding:9px 10px;margin-bottom:5px;display:flex;align-items:center;gap:8px;transition:border-color .15s}
+.li:hover{border-color:#334155}
+.ln{width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;flex-shrink:0}
+.li-info{flex:1;min-width:0}
+.li-name{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.li-sub{font-size:11px;color:#475569;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.li-act{display:flex;gap:3px;flex-shrink:0}
+
+/* ACTIONS */
+#ap{padding:10px 14px;border-top:1px solid #334155;display:flex;flex-direction:column;gap:7px;flex-shrink:0}
+
+/* RESULTS */
+#rp{background:#1e293b;border-top:1px solid #334155;overflow-y:auto;flex-shrink:0;max-height:240px}
+#rp-inner{padding:12px 14px}
+#rp-inner h4{font-size:12px;font-weight:700;margin-bottom:10px}
+
+/* MAP */
+#mc{flex:1;position:relative}
+#map{width:100%;height:100%}
+
+/* MATRIX TABLE */
+.mt{width:100%;border-collapse:collapse;font-size:11px}
+.mt th{background:#0f172a;padding:5px 7px;color:#64748b;font-weight:600;border:1px solid #334155;white-space:nowrap;max-width:80px;overflow:hidden;text-overflow:ellipsis}
+.mt td{padding:5px 7px;text-align:center;border:1px solid #1e293b;font-size:11px}
+.mt td.dg{background:#0a0f1a;color:#2d3748}
+.mt tr:hover td:not(.dg){background:#0ea5e910}
+
+/* ROUTE STEPS */
+.rs{display:flex;align-items:center;gap:6px;padding:5px 0;border-bottom:1px solid #2d3748;font-size:12px}
+.rs:last-child{border:none}
+.rd{color:#94a3b8;font-size:10px;margin-left:auto;white-space:nowrap}
+
+/* STATS */
+.stats{display:flex;gap:6px;margin-bottom:10px}
+.stat{flex:1;background:#0f172a;border-radius:6px;padding:8px;text-align:center}
+.stat .v{font-size:18px;font-weight:700;color:#38bdf8}
+.stat .l{font-size:10px;color:#64748b;margin-top:2px}
+
+/* FILE DROP */
+.fd{border:2px dashed #334155;border-radius:8px;padding:16px;text-align:center;cursor:pointer;transition:all .15s}
+.fd:hover,.fd.drag{border-color:#0ea5e9;background:#0ea5e908}
+.fd-icon{font-size:22px;margin-bottom:6px}
+.fd p{font-size:12px;color:#64748b}
+.fd small{font-size:11px;color:#475569}
+
+/* TOAST */
+#toast{position:fixed;top:16px;right:16px;background:#1e293b;border:1px solid #334155;border-radius:8px;padding:10px 14px;font-size:13px;z-index:9999;max-width:280px;display:none;box-shadow:0 4px 20px rgba(0,0,0,.4)}
+#toast.s{border-color:#10b981;color:#10b981}
+#toast.e{border-color:#ef4444;color:#ef4444}
+#toast.i{border-color:#0ea5e9;color:#38bdf8}
+
+/* LOADING */
+#ld{position:fixed;inset:0;background:#0f172ab0;display:none;align-items:center;justify-content:center;z-index:9998;flex-direction:column;gap:12px;backdrop-filter:blur(2px)}
+#ld.on{display:flex}
+#ld p{color:#e2e8f0;font-size:14px}
+.spin{width:36px;height:36px;border:3px solid #334155;border-top-color:#0ea5e9;border-radius:50%;animation:sp .7s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+
+/* HINT */
+.hint{font-size:11px;color:#64748b;margin-bottom:8px;line-height:1.5}
+.hint code{background:#0f172a;padding:1px 5px;border-radius:3px;color:#94a3b8}
+
+/* SCROLLBAR */
+::-webkit-scrollbar{width:4px}
+::-webkit-scrollbar-track{background:#0f172a}
+::-webkit-scrollbar-thumb{background:#334155;border-radius:2px}
+
+/* EMPTY STATE */
+#es{text-align:center;padding:30px 20px;color:#334155}
+#es .ei{font-size:36px;margin-bottom:8px}
+#es p{font-size:12px}
+
+/* PREVIEW BOX */
+#prev{margin-top:8px;background:#0f172a;border:1px solid #334155;border-radius:6px;padding:10px;font-size:12px;color:#94a3b8;display:none}
+#prev b{color:#e2e8f0}
+
+/* PENDING PLACEMENT */
+.li.pending{border-color:#f59e0b55}
+.li.pending .li-name{color:#f59e0b}
+.place-banner{background:#f59e0b15;border:1px solid #f59e0b44;border-radius:6px;padding:8px 10px;margin:6px 8px;font-size:12px;color:#f59e0b;display:none}
+
+/* SETTINGS PANEL */
+#settings-panel{background:#0f172a;border-bottom:1px solid #334155;padding:12px 14px;flex-shrink:0;display:none}
+#settings-panel.open{display:block}
+.setting-group{margin-bottom:10px}
+.setting-group:last-child{margin-bottom:0}
+.sg-label{font-size:10px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px}
+.geocoder-opts{display:flex;gap:4px;margin-bottom:8px}
+.geo-opt{flex:1;padding:5px 4px;text-align:center;font-size:11px;cursor:pointer;border-radius:6px;border:1px solid #334155;color:#64748b;background:#1e293b;transition:all .15s}
+.geo-opt.on{border-color:#0ea5e9;color:#38bdf8;background:#0ea5e915}
+
+/* POI PANEL */
+.poi-result{background:#0f172a;border:1px solid #2d3748;border-radius:6px;padding:7px 10px;margin-bottom:4px;display:flex;align-items:center;gap:8px}
+.poi-result .poi-name{font-size:12px;font-weight:600;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.poi-result .poi-type{font-size:10px;color:#64748b}
+#poi-results-box{max-height:180px;overflow-y:auto;margin-top:8px}
+select{cursor:pointer}
+
+/* PROJECT BAR */
+#proj-bar{background:#0a1628;border-bottom:1px solid #334155;padding:7px 14px;display:flex;align-items:center;gap:8px;flex-shrink:0;font-size:12px}
+#proj-name{font-weight:700;color:#e2e8f0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#proj-creator{color:#64748b;font-size:11px;white-space:nowrap}
+#proj-edit-row{background:#0a1628;border-bottom:1px solid #334155;padding:8px 14px;display:none;gap:6px;flex-shrink:0}
+#proj-edit-row.open{display:flex;flex-wrap:wrap;align-items:flex-end;gap:6px}
+#proj-edit-row input{padding:5px 8px;font-size:12px}
+.proj-dot{width:7px;height:7px;border-radius:50%;background:#334155;flex-shrink:0}
+.proj-dot.saved{background:#10b981}
+.proj-dot.unsaved{background:#f59e0b}
+
+</style>
+</head>
+<body>
+
+<div id="hdr">
+  <h1>🗺️ India Route Optimizer</h1>
+  <span class="sub">Pin locations · Distance matrix · Optimized routes</span>
+  <span id="loc-badge">0 locations</span>
+  <button class="btn bs bsm" style="margin-left:8px" onclick="toggleSettings()" title="Geocoder & API Settings">⚙️ Settings</button>
+</div>
+
+<!-- SETTINGS PANEL -->
+<div id="settings-panel">
+  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+    <div style="font-size:12px;font-weight:700;color:#38bdf8">⚙️ Geocoder Settings</div>
+    <button class="btn bs bsm" onclick="toggleSettings()">✕</button>
+  </div>
+  <div class="setting-group">
+    <div class="sg-label">India Geocoder (for messy Indian addresses)</div>
+    <div class="geocoder-opts">
+      <div class="geo-opt on" id="geo-nominatim" onclick="selectGeocoder('nominatim')">Nominatim<br><span style="font-size:9px;opacity:.7">Free, no key</span></div>
+      <div class="geo-opt" id="geo-ola" onclick="selectGeocoder('ola')">Ola Maps<br><span style="font-size:9px;opacity:.7">Free 10K/mo</span></div>
+      <div class="geo-opt" id="geo-mappls" onclick="selectGeocoder('mappls')">MapmyIndia<br><span style="font-size:9px;opacity:.7">Free 1K/day</span></div>
+    </div>
+    <div id="ola-key-row" style="display:none">
+      <span class="lbl">Ola Maps API Key (<a href="https://maps.olakrutrim.com" target="_blank" style="color:#38bdf8">get free key</a>)</span>
+      <div style="display:flex;gap:6px">
+        <input id="ola-api-key" type="password" placeholder="Your Ola Maps API key" style="flex:1"/>
+        <button class="btn bp bsm" onclick="saveSettings()">Save</button>
+      </div>
+    </div>
+    <div id="mappls-key-row" style="display:none">
+      <span class="lbl">MapmyIndia Client ID (<a href="https://mappls.com/apis" target="_blank" style="color:#38bdf8">get free key at mappls.com</a>)</span>
+      <div style="display:flex;gap:6px;margin-bottom:6px">
+        <input id="mappls-client-id" type="text" placeholder="Client ID" style="flex:1"/>
+      </div>
+      <span class="lbl">MapmyIndia Client Secret</span>
+      <div style="display:flex;gap:6px">
+        <input id="mappls-client-secret" type="password" placeholder="Client Secret" style="flex:1"/>
+        <button class="btn bp bsm" onclick="saveSettings()">Save</button>
+      </div>
+    </div>
+    <div id="geocoder-status" style="font-size:11px;color:#64748b;margin-top:6px"></div>
+  </div>
+</div>
+
+<!-- PROJECT BAR -->
+<div id="proj-bar">
+  <div class="proj-dot unsaved" id="proj-dot" title="Unsaved changes"></div>
+  <div id="proj-name">Untitled Project</div>
+  <div id="proj-creator"></div>
+  <button class="btn bs bsm" onclick="toggleProjEdit()" title="Set project name & creator">✏️</button>
+  <button class="btn bg bsm" onclick="saveProjectJSON()" title="Save & download project file">💾 Save</button>
+  <label class="btn bs bsm" title="Load a saved project (.json)" style="cursor:pointer;margin:0">
+    📂 Load<input type="file" accept=".json" style="display:none" onchange="loadProjectFile(event)"/>
+  </label>
+</div>
+<div id="proj-edit-row">
+  <div style="flex:1;min-width:140px"><span class="lbl" style="font-size:10px">Project Name</span><input id="pe-name" type="text" placeholder="e.g. Bangalore Site Survey"/></div>
+  <div style="flex:1;min-width:120px"><span class="lbl" style="font-size:10px">Your Name (Creator)</span><input id="pe-creator" type="text" placeholder="e.g. Mahaveer"/></div>
+  <button class="btn bp bsm" onclick="applyProjEdit()">✓ Apply</button>
+  <button class="btn bs bsm" onclick="toggleProjEdit()">✕</button>
+</div>
+
+<div id="main">
+
+  <!-- LEFT PANEL -->
+  <div id="lp">
+
+    <!-- ADD LOCATIONS -->
+    <div class="ps">
+      <h3>Add Locations</h3>
+      <div class="tbg" id="tg-main">
+        <div class="tb on" onclick="switchTab('manual')">Manual</div>
+        <div class="tb" onclick="switchTab('upload')">📂 Excel</div>
+        <div class="tb" onclick="switchTab('paste')">📋 Paste</div>
+        <div class="tb" onclick="switchTab('poi')">🗺️ POI</div>
+      </div>
+
+      <!-- MANUAL -->
+      <div id="tc-manual" class="tc on">
+        <div class="row" style="margin-bottom:8px">
+          <div><span class="lbl">Location Name *</span><input id="in-name" type="text" placeholder="e.g. Mumbai Office" onkeydown="if(event.key==='Enter')addManual()"/></div>
+        </div>
+        <div class="tbg" id="tg-mode" style="margin-bottom:8px">
+          <div class="tb on" onclick="switchMode('pin')" id="mt-pin">📮 Pincode</div>
+          <div class="tb" onclick="switchMode('gps')" id="mt-gps">🎯 GPS</div>
+          <div class="tb" onclick="switchMode('addr')" id="mt-addr">🔍 Address</div>
+        </div>
+        <div id="inp-pin">
+          <span class="lbl">6-digit PIN Code</span>
+          <input id="in-pin" type="text" placeholder="e.g. 400001" maxlength="6" pattern="\d{6}" onkeydown="if(event.key==='Enter')addManual()"/>
+        </div>
+        <div id="inp-gps" style="display:none">
+          <div class="row">
+            <div><span class="lbl">Latitude</span><input id="in-lat" type="number" placeholder="e.g. 28.6139" step="any" onkeydown="if(event.key==='Enter')addManual()"/></div>
+            <div><span class="lbl">Longitude</span><input id="in-lng" type="number" placeholder="e.g. 77.2090" step="any" onkeydown="if(event.key==='Enter')addManual()"/></div>
+          </div>
+          <div class="hint" style="margin-top:4px">💡 Click on map to auto-fill coordinates</div>
+        </div>
+        <div id="inp-addr" style="display:none">
+          <span class="lbl">Full Address / Place Name</span>
+          <input id="in-addr" type="text" placeholder="e.g. Master Canteen Square, Bhubaneswar, Orissa, 751030" onkeydown="if(event.key==='Enter')addManual()"/>
+        </div>
+        <button class="btn bp bfull" style="margin-top:10px" onclick="addManual()">+ Add Location</button>
+      </div>
+
+      <!-- UPLOAD -->
+      <div id="tc-upload" class="tc">
+        <div class="hint">
+          Single column of PIN codes works too.<br>
+          Or: <code>Col A = Name</code>, then <code>Lat, Lng</code> / <code>Pincode</code> / <code>Address</code>
+        </div>
+        <div class="fd" id="fd" onclick="document.getElementById('fi').click()">
+          <div class="fd-icon">📂</div>
+          <p>Click or drag & drop file here</p>
+          <small>.xlsx · .xls · .csv supported</small>
+        </div>
+        <input type="file" id="fi" accept=".xlsx,.xls,.csv" style="display:none" onchange="handleFile(event)"/>
+        <div id="prev"></div>
+        <button class="btn bg bfull" style="margin-top:8px;display:none" id="import-btn" onclick="importPreview()">✓ Import All Locations</button>
+      </div>
+
+      <!-- PASTE -->
+      <div id="tc-paste" class="tc">
+        <div class="tbg" style="margin-bottom:8px">
+          <div class="tb on" id="pm-structured" onclick="setPasteMode('structured')">Structured</div>
+          <div class="tb" id="pm-fulladdr" onclick="setPasteMode('fulladdr')">Full Address</div>
+        </div>
+        <div id="pm-structured-hint" class="hint">
+          One per line: <code>PIN</code> / <code>Name, PIN</code> / <code>Name, Lat, Lng</code>
+        </div>
+        <div id="pm-fulladdr-hint" class="hint" style="display:none">
+          Paste complete Indian addresses, one per line.<br>
+          PINs are auto-extracted. Names auto-detected.<br>
+          <code>Reliance Fresh, Cuttack Road, Bhubaneswar, 751030</code>
+        </div>
+        <textarea id="in-paste" rows="7" placeholder="752001&#10;765001&#10;Mumbai HQ, 400001&#10;Delhi Office, 28.6139, 77.2090"></textarea>
+        <button class="btn bp bfull" style="margin-top:8px" onclick="parsePaste()">+ Parse & Add All</button>
+      </div>
+
+      <!-- POI FETCH -->
+      <div id="tc-poi" class="tc">
+        <div class="hint">Fetch locations from OpenStreetMap by category. Works best within a city or district.</div>
+        <div style="margin-bottom:8px">
+          <span class="lbl">Category</span>
+          <select id="poi-cat">
+            <option value="amenity=fuel">⛽ Petrol Pump / Fuel Station</option>
+            <option value="amenity=hospital">🏥 Hospital</option>
+            <option value="amenity=clinic">🏥 Clinic</option>
+            <option value="amenity=pharmacy">💊 Pharmacy / Medical Store</option>
+            <option value="amenity=atm">🏧 ATM</option>
+            <option value="amenity=bank">🏦 Bank</option>
+            <option value="shop=supermarket">🛒 Supermarket</option>
+            <option value="shop=convenience">🏪 Convenience Store</option>
+            <option value="amenity=restaurant">🍽️ Restaurant</option>
+            <option value="tourism=hotel">🏨 Hotel</option>
+            <option value="amenity=school">🏫 School</option>
+            <option value="amenity=police">👮 Police Station</option>
+            <option value="amenity=post_office">📮 Post Office</option>
+            <option value="amenity=charging_station">🔌 EV Charging Station</option>
+          </select>
+        </div>
+        <div style="margin-bottom:8px">
+          <span class="lbl">Area / City Name <small style="color:#475569">(or leave blank for current map view)</small></span>
+          <input id="poi-area" type="text" placeholder="e.g. Bhubaneswar, Odisha, India"/>
+        </div>
+        <div style="margin-bottom:8px">
+          <span class="lbl">Brand Filter <small style="color:#475569">(optional — e.g. Reliance, BPCL, Apollo)</small></span>
+          <input id="poi-brand" type="text" placeholder="Leave blank for all brands"/>
+        </div>
+        <button class="btn bp bfull" onclick="runOverpassFetch()">🔍 Fetch from OpenStreetMap</button>
+        <div id="poi-status" style="margin-top:8px;font-size:12px;color:#64748b;display:none"></div>
+        <div id="poi-results-box" style="display:none">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-top:8px;margin-bottom:6px">
+            <span id="poi-count" style="font-size:12px;font-weight:600;color:#38bdf8"></span>
+            <div style="display:flex;gap:4px">
+              <button class="btn bg bsm" onclick="addAllPOIs()">+ Add All</button>
+              <button class="btn bs bsm" onclick="clearPOIResults()">✕ Clear</button>
+            </div>
+          </div>
+          <div id="poi-items"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- LOCATION LIST -->
+    <div id="ll">
+      <div id="es"><div class="ei">📍</div><p>No locations yet.<br>Add using the options above.</p></div>
+      <div id="place-banner" class="place-banner">📍 Click anywhere on the map to place the highlighted location</div>
+      <div id="ll-items"></div>
+    </div>
+
+    <!-- ACTIONS -->
+    <div id="ap">
+      <div class="row" style="gap:6px">
+        <button class="btn bs" style="flex:1" onclick="fitMap()">🎯 Fit Map</button>
+        <button class="btn bs" style="flex:1" onclick="clearAll()">🗑 Clear All</button>
+        <button class="btn bs" style="flex:1" onclick="clearRoute()">✕ Route</button>
+      </div>
+      <div class="row" style="gap:6px">
+        <button class="btn bw" style="flex:1" onclick="showMatrix()">📊 Distance Matrix</button>
+        <button class="btn bg" style="flex:1" onclick="optimizeRoute()">🚀 Optimize Route</button>
+      </div>
+    </div>
+
+    <!-- RESULTS -->
+    <div id="rp" style="display:none">
+      <div id="rp-inner">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
+          <h4 id="rp-title">Results</h4>
+          <button class="btn bs bsm" onclick="document.getElementById('rp').style.display='none'">✕ Close</button>
+        </div>
+        <div id="rp-body"></div>
+      </div>
+    </div>
+
+  </div><!-- /lp -->
+
+  <!-- MAP -->
+  <div id="mc"><div id="map"></div></div>
+
+</div><!-- /main -->
+
+<div id="toast"></div>
+<div id="ld"><div class="spin"></div><p id="ld-txt">Processing...</p></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script>
+// ── STATE ────────────────────────────────────────────
+let locs = [];          // { id, name, lat, lng, label, color, pending? }
+let map, mLayer, rLayer, poiLayer;
+let curMode = 'pin';
+let pasteMode = 'structured';
+let preview = [];
+let pendingPlacement = null; // id of loc waiting for manual map click
+
+// ── GEOCODER STATE ────────────────────────────────────
+let geocoderType = 'nominatim'; // 'nominatim' | 'ola' | 'mappls'
+let olaApiKey = '';
+let mapplsClientId = '';
+let mapplsClientSecret = '';
+let mapplsToken = null;
+let mapplsTokenExpiry = 0;
+
+// ── POI STATE ────────────────────────────────────────
+let poiResults = []; // { lat, lng, name, type, brand }
+
+const COLORS = [
+  '#ef4444','#f97316','#eab308','#22c55e','#06b6d4',
+  '#3b82f6','#8b5cf6','#ec4899','#14b8a6','#f59e0b',
+  '#10b981','#6366f1','#84cc16','#0ea5e9','#a855f7',
+  '#e11d48','#7c3aed','#0284c7','#059669','#d97706',
+  '#0d9488','#dc2626','#65a30d','#7c2d12','#1e3a8a'
+];
+
+// ── INIT ─────────────────────────────────────────────
+window.addEventListener('DOMContentLoaded', () => {
+  map = L.map('map', { center: [22.5, 78.9], zoom: 5 });
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '© <a href="https://openstreetmap.org">OpenStreetMap</a>',
+    maxZoom: 19
+  }).addTo(map);
+  mLayer = L.layerGroup().addTo(map);
+  rLayer = L.layerGroup().addTo(map);
+  poiLayer = L.layerGroup().addTo(map);
+  loadSettings();
+  // Restore saved creator name
+  try {
+    const saved = localStorage.getItem('iro_default_creator');
+    if (saved) currentProject.creator = saved;
+  } catch(_) {}
+  updateProjBar();
+
+  // Click map → manual placement OR GPS fill
+  map.on('click', e => {
+    if (pendingPlacement) {
+      const loc = locs.find(l => l.id === pendingPlacement);
+      if (loc) {
+        loc.lat = e.latlng.lat; loc.lng = e.latlng.lng;
+        loc.label = `${e.latlng.lat.toFixed(4)}, ${e.latlng.lng.toFixed(4)} (manual)`;
+        loc.pending = false;
+        pendingPlacement = null;
+        map.getContainer().style.cursor = '';
+        document.getElementById('place-banner').style.display = 'none';
+        renderList(); renderMarkers();
+        toast(`✓ Placed: ${loc.name}`, 's');
+      }
+      return;
+    }
+    if (curMode === 'gps') {
+      document.getElementById('in-lat').value = e.latlng.lat.toFixed(6);
+      document.getElementById('in-lng').value = e.latlng.lng.toFixed(6);
+      toast(`Picked: ${e.latlng.lat.toFixed(4)}, ${e.latlng.lng.toFixed(4)}`, 'i');
+    }
+  });
+
+  // Drag & drop
+  const fd = document.getElementById('fd');
+  fd.addEventListener('dragover', e => { e.preventDefault(); fd.classList.add('drag'); });
+  fd.addEventListener('dragleave', () => fd.classList.remove('drag'));
+  fd.addEventListener('drop', e => {
+    e.preventDefault(); fd.classList.remove('drag');
+    const f = e.dataTransfer.files[0];
+    if (f) handleFile({ target: { files: [f], value: '' } });
+  });
+});
+
+// ── UI HELPERS ────────────────────────────────────────
+function toast(msg, type = 'i', ms = 3200) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className = type;
+  el.style.display = 'block';
+  clearTimeout(el._t);
+  el._t = setTimeout(() => el.style.display = 'none', ms);
+}
+function load(on, txt = 'Processing...') {
+  document.getElementById('ld').classList.toggle('on', on);
+  document.getElementById('ld-txt').textContent = txt;
+}
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+// ── TAB SWITCHING ─────────────────────────────────────
+function switchTab(name) {
+  ['manual','upload','paste','poi'].forEach(n => {
+    document.getElementById('tc-'+n).classList.toggle('on', n === name);
+  });
+  document.querySelectorAll('#tg-main .tb').forEach((t, i) => {
+    t.classList.toggle('on', ['manual','upload','paste','poi'][i] === name);
+  });
+}
+
+function switchMode(m) {
+  curMode = m;
+  ['pin','gps','addr'].forEach(n => {
+    document.getElementById('inp-'+n).style.display = n === m ? 'block' : 'none';
+    document.getElementById('mt-'+n).classList.toggle('on', n === m);
+  });
+}
+
+function setPasteMode(m) {
+  pasteMode = m;
+  document.getElementById('pm-structured').classList.toggle('on', m === 'structured');
+  document.getElementById('pm-fulladdr').classList.toggle('on', m === 'fulladdr');
+  document.getElementById('pm-structured-hint').style.display = m === 'structured' ? 'block' : 'none';
+  document.getElementById('pm-fulladdr-hint').style.display  = m === 'fulladdr'  ? 'block' : 'none';
+  document.getElementById('in-paste').placeholder = m === 'fulladdr'
+    ? 'Plot No1291/2308, National Highway, Angul, Odisha, Pin 759122\nAt-Station Road, Balasore, Orissa, Pin 756001\nRabisons Mall, Barbil, Keonjhar 758035'
+    : '752001\n765001\nMumbai HQ, 400001\nDelhi Office, 28.6139, 77.2090';
+}
+
+// ── SETTINGS ──────────────────────────────────────────
+function toggleSettings() {
+  const p = document.getElementById('settings-panel');
+  p.classList.toggle('open');
+}
+
+function selectGeocoder(type) {
+  geocoderType = type;
+  ['nominatim','ola','mappls'].forEach(t => {
+    document.getElementById('geo-'+t).classList.toggle('on', t === type);
+  });
+  document.getElementById('ola-key-row').style.display   = type === 'ola'    ? 'block' : 'none';
+  document.getElementById('mappls-key-row').style.display = type === 'mappls' ? 'block' : 'none';
+  updateGeocoderStatus();
+}
+
+function updateGeocoderStatus() {
+  const el = document.getElementById('geocoder-status');
+  if (geocoderType === 'nominatim') {
+    el.textContent = 'Using Nominatim (OpenStreetMap). Works for PIN codes. Messy Indian addresses may fail.';
+  } else if (geocoderType === 'ola') {
+    el.textContent = olaApiKey
+      ? '✓ Ola Maps active — better Indian address coverage'
+      : 'Enter Ola Maps API key. Get free at maps.olakrutrim.com → Developer → Get API Key';
+  } else {
+    el.textContent = (mapplsClientId && mapplsClientSecret)
+      ? '✓ MapmyIndia active — best Indian address coverage'
+      : 'Enter MapmyIndia credentials. Register free at mappls.com → APIs → Geocoding';
+  }
+}
+
+function saveSettings() {
+  const olaKey    = document.getElementById('ola-api-key').value.trim();
+  const mapId     = document.getElementById('mappls-client-id').value.trim();
+  const mapSecret = document.getElementById('mappls-client-secret').value.trim();
+  if (olaKey)    olaApiKey = olaKey;
+  if (mapId)     mapplsClientId = mapId;
+  if (mapSecret) mapplsClientSecret = mapSecret;
+  mapplsToken = null; // force re-auth
+  // Persist in localStorage
+  try {
+    localStorage.setItem('iro_geocoder', geocoderType);
+    if (olaApiKey)           localStorage.setItem('iro_ola_key', olaApiKey);
+    if (mapplsClientId)      localStorage.setItem('iro_mappls_id', mapplsClientId);
+    if (mapplsClientSecret)  localStorage.setItem('iro_mappls_secret', mapplsClientSecret);
+  } catch(_) {}
+  updateGeocoderStatus();
+  toast('Settings saved ✓', 's', 2000);
+}
+
+function loadSettings() {
+  try {
+    const gc = localStorage.getItem('iro_geocoder');
+    if (gc) { geocoderType = gc; selectGeocoder(gc); }
+    const ok = localStorage.getItem('iro_ola_key');
+    if (ok) { olaApiKey = ok; document.getElementById('ola-api-key').value = ok; }
+    const mi = localStorage.getItem('iro_mappls_id');
+    if (mi) { mapplsClientId = mi; document.getElementById('mappls-client-id').value = mi; }
+    const ms = localStorage.getItem('iro_mappls_secret');
+    if (ms) { mapplsClientSecret = ms; document.getElementById('mappls-client-secret').value = ms; }
+  } catch(_) {}
+  updateGeocoderStatus();
+}
+
+// ── OLA MAPS GEOCODER ─────────────────────────────────
+async function olaGeocode(addr) {
+  if (!olaApiKey) throw new Error('No Ola API key');
+  const q = encodeURIComponent(addr.includes('India') ? addr : addr + ', India');
+  const r = await fetch(`https://api.olamaps.io/places/v1/geocode?address=${q}&language=English&api_key=${olaApiKey}`);
+  if (!r.ok) throw new Error(`Ola Maps HTTP ${r.status}`);
+  const d = await r.json();
+  const res = d.geocodingResults;
+  if (!res || !res.length) throw new Error('Ola: not found');
+  const loc = res[0].geometry.location;
+  return { lat: loc.lat, lng: loc.lng };
+}
+
+// ── MAPPLS (MAPMYINDIA) GEOCODER ──────────────────────
+async function mapplsEnsureToken() {
+  if (mapplsToken && Date.now() < mapplsTokenExpiry) return mapplsToken;
+  if (!mapplsClientId || !mapplsClientSecret) throw new Error('MapmyIndia credentials not set');
+  const body = new URLSearchParams({
+    grant_type: 'client_credentials',
+    client_id: mapplsClientId,
+    client_secret: mapplsClientSecret
+  });
+  const r = await fetch('https://outpost.mappls.com/api/security/oauth/token', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body
+  });
+  if (!r.ok) throw new Error(`MapmyIndia auth failed: HTTP ${r.status}`);
+  const d = await r.json();
+  if (!d.access_token) throw new Error('MapmyIndia: no token returned');
+  mapplsToken = d.access_token;
+  mapplsTokenExpiry = Date.now() + (d.expires_in || 86400) * 1000 - 60000;
+  return mapplsToken;
+}
+
+async function mapplsGeocode(addr) {
+  const token = await mapplsEnsureToken();
+  const q = encodeURIComponent(addr.includes('India') ? addr : addr + ', India');
+  const r = await fetch(`https://atlas.mappls.com/api/places/geocode?address=${q}&itemCount=1`, {
+    headers: { 'Authorization': `Bearer ${token}` }
+  });
+  if (!r.ok) throw new Error(`MapmyIndia geocode HTTP ${r.status}`);
+  const d = await r.json();
+  const res = d.copResults;
+  if (!res || !res.latitude) throw new Error('MapmyIndia: not found');
+  return { lat: parseFloat(res.latitude), lng: parseFloat(res.longitude) };
+}
+
+// ── GEOCODING (Nominatim) ─────────────────────────────
+async function geocodePin(pin) {
+  const r = await fetch(`https://nominatim.openstreetmap.org/search?postalcode=${pin}&country=India&format=json&limit=1`,
+    { headers: { 'User-Agent': 'IndiaRouteOptimizer/1.0 mahaveer@r2mi.in' }});
+  const d = await r.json();
+  if (!d.length) throw new Error(`PIN ${pin} not found`);
+  return { lat: +d[0].lat, lng: +d[0].lon };
+}
+
+async function geocodeAddr(addr) {
+  const q = encodeURIComponent(addr.includes('India') ? addr : addr + ', India');
+  const r = await fetch(`https://nominatim.openstreetmap.org/search?q=${q}&format=json&limit=1`,
+    { headers: { 'User-Agent': 'IndiaRouteOptimizer/1.0 mahaveer@r2mi.in' }});
+  const d = await r.json();
+  if (!d.length) throw new Error(`"${addr}" not found`);
+  return { lat: +d[0].lat, lng: +d[0].lon };
+}
+
+// ── SMART GEOCODER ────────────────────────────────────
+// Handles full messy Indian addresses. Strategy: PIN first (most reliable),
+// then India geocoder if key is set, then cleaned Nominatim, then city/state fallback.
+// Returns null on total failure — caller shows manual placement + Google Maps button.
+async function smartGeocode(rawAddr) {
+
+  // ── STEP 1: Extract PIN → use immediately (PIN is most reliable for India) ──
+  const pinMatch = rawAddr.match(/\b(\d{6})\b/);
+  if (pinMatch) {
+    try { return await geocodePin(pinMatch[1]); } catch(_) {}
+    await sleep(1200);
+  }
+
+  // ── STEP 2: Try India-specific geocoder if configured (Ola Maps / MapmyIndia) ──
+  if (geocoderType === 'ola' && olaApiKey) {
+    try { return await olaGeocode(rawAddr); } catch(e) { console.warn('Ola fallback:', e.message); }
+    await sleep(500);
+  }
+  if (geocoderType === 'mappls' && mapplsClientId && mapplsClientSecret) {
+    try { return await mapplsGeocode(rawAddr); } catch(e) { console.warn('Mappls fallback:', e.message); }
+    await sleep(500);
+  }
+
+  // ── STEP 2: Strip Indian land-record / legal noise ──
+  const cleaned = rawAddr
+    // Remove plot/survey/khata/dag numbers (e.g. "Plot No1291/2308", "Khata No.432/341")
+    .replace(/\b(?:Plot|Survey|Dag|Khasra|Holding|Khata)\s*No\.?\s*[-\d\/&,\s]+/gi, ' ')
+    // Remove Mouza/Mauza/Kissam/land classifications
+    .replace(/\b(?:Mouza|Mauza|Kissam|Rayati|Gharabari|Pata)\b[^,]*/gi, ' ')
+    // Remove Indian postal abbreviations: At/, PO-, PS-, Dist:, Tehsil, Taluk
+    .replace(/\b(?:At|P\.?O\.?|P\.?S\.?)\s*[-:\/]+\s*/gi, ' ')
+    .replace(/\b(?:Dist|Tehsil|Taluk|Mandal)\s*[-:]+\s*/gi, ' ')
+    // Remove directional noise
+    .replace(/\b(?:Situated\s+over|Beside|Near|Opp\.?|Opposite|Behind|Adjacent)\b/gi, ' ')
+    // Remove business suffixes
+    .replace(/\b(?:Ltd\.?|Pvt\.?|Inc\.?|Corp\.?)\b/gi, ' ')
+    // Remove floor labels (GF, FF, SF)
+    .replace(/\b(?:GF|FF|SF|Ground\s+Floor|First\s+Floor)\b,?\s*/gi, ' ')
+    // Remove Unit/Block/Phase with numbers
+    .replace(/\bUnit[-\s]*[\w\d\-]+/gi, ' ')
+    // Remove PIN line
+    .replace(/\bPin\s*No\.?\s*[-–:]?\s*\d{6}/gi, ' ')
+    // Remove area measurements
+    .replace(/\bAc\s+[\d.]+\s+decs?\b/gi, ' ')
+    // Remove standalone numbers and fractions
+    .replace(/\b\d+\/\d+\b/g, ' ').replace(/\b\d{3,}\b/g, ' ')
+    // Clean up punctuation
+    .replace(/[,\s]{2,}/g, ', ').replace(/^[,\s]+|[,\s]+$/g, '').trim();
+
+  if (cleaned.length > 6) {
+    try { return await geocodeAddr(cleaned); } catch(_) {}
+    await sleep(1200);
+  }
+
+  // ── STEP 3: City + State only (last 2-3 meaningful comma-parts) ──
+  const chunks = rawAddr
+    .split(/[,\n]/)
+    .map(s => s.trim())
+    .filter(s =>
+      s.length > 3 &&
+      !/^(?:Plot|Khata|Survey|At|P\.O|P\.S|Pin|Mouza|Dist|No\.|Situated|Beside|\d)/i.test(s)
+    );
+  if (chunks.length >= 2) {
+    const simple = chunks.slice(-2).join(', ');
+    try { return await geocodeAddr(simple); } catch(_) {}
+  }
+
+  return null; // Total failure — caller will offer manual placement
+}
+
+// Auto-extract a readable store/location name from a messy full address
+function extractNameFromAddr(rawAddr) {
+  // Take text before the first "Plot", "Khata", "Survey", "At/", "PO-", "Situated"
+  const beforePlot = rawAddr.match(/^([^,\n]{3,60}?)(?:\s*,?\s*(?:Plot|Khata|Survey|At\/|At-|Situated|PO-|P\.O))/i);
+  if (beforePlot) {
+    const cand = beforePlot[1].replace(/^(?:GF|FF|SF),?\s*/i, '').replace(/,?\s*$/, '').trim();
+    if (cand.length > 3) return cand;
+  }
+  // Extract a city name from the end of the address
+  const cityMatch = rawAddr.match(/[,\s]([A-Z][a-z]{2,}(?:\s+[A-Z][a-z]+)?)\s*,?\s*(?:Orissa|Odisha|India|Pradesh|Nadu|Bengal|Bihar|Jharkhand|Gujarat|Maharashtra)/i);
+  if (cityMatch) return cityMatch[1] + ' Location';
+  // Last resort: first 35 chars
+  return rawAddr.replace(/\s+/g, ' ').substring(0, 35).trim() + '…';
+}
+
+// ── PENDING PLACEMENT ─────────────────────────────────
+function addPendingLoc(name, addr) {
+  const id = String(Date.now()) + String(Math.floor(Math.random()*10000));
+  locs.push({ id, name, lat: null, lng: null, label: addr, color: '#f59e0b', pending: true });
+  renderList();
+  toast(`⚠️ "${name}" — click 📍 Place to pin on map`, 'i', 5000);
+}
+
+function startManualPlacement(id) {
+  pendingPlacement = id;
+  map.getContainer().style.cursor = 'crosshair';
+  document.getElementById('place-banner').style.display = 'block';
+  const loc = locs.find(l => l.id === id);
+  toast(`Click on map to place: ${loc ? loc.name : ''}`, 'i', 15000);
+  map.getContainer().scrollIntoView({ behavior: 'smooth' });
+}
+
+// ── ADD LOCATION (Manual) ─────────────────────────────
+async function addManual() {
+  const name = document.getElementById('in-name').value.trim();
+  if (!name) { toast('Enter location name', 'e'); return; }
+
+  let lat, lng, label;
+  try {
+    if (curMode === 'pin') {
+      const pin = document.getElementById('in-pin').value.trim();
+      if (!/^\d{6}$/.test(pin)) { toast('Enter valid 6-digit PIN', 'e'); return; }
+      load(true, `Geocoding PIN ${pin}...`);
+      const g = await geocodePin(pin);
+      lat = g.lat; lng = g.lng; label = `PIN ${pin}`;
+    } else if (curMode === 'gps') {
+      lat = parseFloat(document.getElementById('in-lat').value);
+      lng = parseFloat(document.getElementById('in-lng').value);
+      if (isNaN(lat) || isNaN(lng)) { toast('Enter valid lat/lng', 'e'); return; }
+      label = `${lat.toFixed(4)}, ${lng.toFixed(4)}`;
+    } else {
+      const addr = document.getElementById('in-addr').value.trim();
+      if (!addr) { toast('Enter an address', 'e'); return; }
+      load(true, `Locating: ${addr.substring(0,40)}...`);
+      const g = await smartGeocode(addr);
+      load(false);
+      if (!g) {
+        addPendingLoc(name, addr);
+        ['in-name','in-addr'].forEach(id => { const el=document.getElementById(id); if(el) el.value=''; });
+        return;
+      }
+      lat = g.lat; lng = g.lng; label = addr;
+    }
+  } catch(e) {
+    load(false); toast(e.message, 'e'); return;
+  }
+  load(false);
+  pushLoc(name, lat, lng, label);
+  // Clear inputs
+  ['in-name','in-pin','in-lat','in-lng','in-addr'].forEach(id => {
+    const el = document.getElementById(id); if (el) el.value = '';
+  });
+  document.getElementById('in-name').focus();
+}
+
+// ── CORE: ADD / REMOVE ────────────────────────────────
+function pushLoc(name, lat, lng, label = '') {
+  const color = COLORS[locs.length % COLORS.length];
+  const id = String(Date.now()) + String(Math.floor(Math.random()*10000));
+  locs.push({ id, name, lat, lng, label, color });
+  currentProject.savedAt = null; // mark unsaved
+  updateProjBar();
+  renderList();
+  renderMarkers();
+  toast(`Added: ${name}`, 's', 2000);
+}
+
+function removeLoc(id) {
+  locs = locs.filter(l => l.id !== id);
+  renderList(); renderMarkers(); clearRoute();
+  document.getElementById('rp').style.display = 'none';
+}
+
+// ── RENDER LIST ───────────────────────────────────────
+function renderList() {
+  const placed = locs.filter(l => !l.pending);
+  const pending = locs.filter(l => l.pending);
+  document.getElementById('loc-badge').textContent =
+    `${placed.length} location${placed.length !== 1 ? 's' : ''}` +
+    (pending.length ? ` · ${pending.length} unplaced` : '');
+  document.getElementById('es').style.display = locs.length ? 'none' : 'block';
+  document.getElementById('ll-items').innerHTML = locs.map((l, i) => {
+    if (l.pending) {
+      const isPlacer = pendingPlacement === l.id;
+      const gMapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(l.label || l.name)}`;
+      return `<div class="li pending" style="${isPlacer ? 'border-color:#f59e0b;background:#f59e0b08' : ''}">
+        <div class="ln" style="background:#f59e0b22;color:#f59e0b">?</div>
+        <div class="li-info">
+          <div class="li-name" title="${l.name}">${l.name}</div>
+          <div class="li-sub" style="color:#f59e0b">Not geocoded — place manually or search</div>
+        </div>
+        <div class="li-act" style="flex-wrap:wrap;gap:3px">
+          <button class="btn bw bsm" onclick="startManualPlacement('${l.id}')">📍 Place</button>
+          <a class="btn bs bsm" href="${gMapsUrl}" target="_blank" title="Search on Google Maps to find coordinates, then place manually">🌐 Google</a>
+          <button class="btn br bsm" onclick="removeLoc('${l.id}')">✕</button>
+        </div>
+      </div>`;
+    }
+    return `<div class="li">
+      <div class="ln" style="background:${l.color}22;color:${l.color}">${i+1}</div>
+      <div class="li-info">
+        <div class="li-name" title="${l.name}">${l.name}</div>
+        <div class="li-sub">${l.label || (l.lat.toFixed(4)+', '+l.lng.toFixed(4))}</div>
+      </div>
+      <div class="li-act">
+        <button class="btn bs bsm" title="Zoom to" onclick="zoomTo('${l.id}')">🎯</button>
+        <button class="btn br bsm" title="Remove" onclick="removeLoc('${l.id}')">✕</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function zoomTo(id) {
+  const l = locs.find(x => x.id === id);
+  if (l && l.lat !== null) map.flyTo([l.lat, l.lng], 14, { duration: 1 });
+}
+
+// ── MARKERS ───────────────────────────────────────────
+function renderMarkers() {
+  mLayer.clearLayers();
+  locs.filter(l => !l.pending).forEach((l, i) => {
+    const icon = L.divIcon({
+      html: `<div style="width:26px;height:26px;background:${l.color};border-radius:50%;border:2px solid #fff;display:flex;align-items:center;justify-content:center;color:#fff;font-size:11px;font-weight:700;box-shadow:0 2px 8px rgba(0,0,0,.5)">${i+1}</div>`,
+      className:'', iconSize:[26,26], iconAnchor:[13,13]
+    });
+    L.marker([l.lat, l.lng], { icon })
+      .bindPopup(`<b>${l.name}</b><br><small>${l.label || ''}</small><br><small>${l.lat.toFixed(5)}, ${l.lng.toFixed(5)}</small>`)
+      .addTo(mLayer);
+  });
+}
+
+function fitMap() {
+  const placed = locs.filter(l => !l.pending);
+  if (!placed.length) { toast('No placed locations', 'e'); return; }
+  if (placed.length === 1) { map.flyTo([placed[0].lat, placed[0].lng], 13); return; }
+  map.fitBounds(L.latLngBounds(placed.map(l => [l.lat, l.lng])), { padding: [40, 40] });
+}
+
+function clearRoute() {
+  rLayer.clearLayers();
+}
+
+// ── FILE UPLOAD ───────────────────────────────────────
+function handleFile(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  // Reset input so same file can be re-uploaded
+  try { e.target.value = ''; } catch(_) {}
+  const reader = new FileReader();
+  reader.onload = ev => {
+    try {
+      let rows;
+      const isCSV = file.name.toLowerCase().endsWith('.csv');
+      if (isCSV) {
+        // Read as text for CSV
+        const text = ev.target.result;
+        rows = text.split('\n')
+          .filter(l => l.trim())
+          .map(l => l.split(',').map(c => c.trim().replace(/^"|"$/g, '')));
+      } else {
+        // XLSX / XLS — read as ArrayBuffer
+        const wb = XLSX.read(new Uint8Array(ev.target.result), { type: 'array' });
+        rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: '' });
+      }
+      processRows(rows);
+    } catch(err) {
+      toast('Error reading file: ' + err.message, 'e');
+      console.error(err);
+    }
+  };
+  // Use readAsText for CSV, readAsArrayBuffer for Excel
+  if (file.name.toLowerCase().endsWith('.csv')) {
+    reader.readAsText(file);
+  } else {
+    reader.readAsArrayBuffer(file);
+  }
+}
+
+function processRows(rows) {
+  // Skip header if detected
+  const hdr = (rows[0]||[]).map(c => String(c).toLowerCase());
+  const dataRows = hdr.some(c => ['name','location','place','address','lat','latitude'].includes(c))
+    ? rows.slice(1) : rows;
+
+  preview = [];
+  let skip = 0;
+  for (const row of dataRows) {
+    const col0 = String(row[0]||'').trim();
+    if (!col0) { skip++; continue; }
+
+    const c2 = String(row[1]||'').trim();
+    const c3 = String(row[2]||'').trim();
+
+    // ── Single column: col0 is the only value ──
+    if (!c2) {
+      if (/^\d{6}$/.test(col0)) {
+        preview.push({ name: 'PIN ' + col0, type: 'pin', pin: col0 });
+      } else {
+        preview.push({ name: col0, type: 'addr', addr: col0 });
+      }
+      continue;
+    }
+
+    // ── Two or more columns: col0 = name ──
+    const name = col0;
+    const lat2 = parseFloat(c2), lat3 = parseFloat(c3);
+    const isCoords = !isNaN(lat2) && !isNaN(lat3) && c3 !== '' &&
+                     lat2 >= -90 && lat2 <= 90 && lat3 >= -180 && lat3 <= 180;
+    const isPin    = /^\d{6}$/.test(c2);
+
+    if (isCoords)    preview.push({ name, type: 'coords', lat: lat2, lng: lat3, label: `${lat2.toFixed(4)}, ${lat3.toFixed(4)}` });
+    else if (isPin)  preview.push({ name, type: 'pin', pin: c2 });
+    else             preview.push({ name, type: 'addr', addr: c2 + (c3 ? ', ' + c3 : '') });
+  }
+
+  if (!preview.length) { toast('No valid rows found', 'e'); return; }
+
+  const pr = document.getElementById('prev');
+  const sample = preview.slice(0,4).map(d =>
+    `• ${d.name} → ${d.type==='coords' ? d.lat.toFixed(3)+','+d.lng.toFixed(3) : d.type==='pin' ? 'PIN '+d.pin : d.addr}`
+  ).join('<br>');
+  pr.innerHTML = `<b>${preview.length} location${preview.length>1?'s':''} found</b>${skip?' ('+skip+' skipped)':''}<br><br>${sample}${preview.length>4?'<br>...and '+(preview.length-4)+' more':''}`;
+  pr.style.display = 'block';
+  document.getElementById('import-btn').style.display = 'block';
+}
+
+async function importPreview() {
+  if (!preview.length) return;
+  const need = preview.filter(d => d.type !== 'coords');
+  if (need.length) load(true, `Geocoding 1/${preview.length}...`);
+
+  for (let i = 0; i < preview.length; i++) {
+    const d = preview[i];
+    if (d.type === 'coords') {
+      pushLoc(d.name, d.lat, d.lng, d.label);
+    } else {
+      load(true, `Geocoding ${i+1}/${preview.length}: ${d.name}...`);
+      try {
+        const g = d.type === 'pin' ? await geocodePin(d.pin) : await smartGeocode(d.addr);
+        if (g) {
+          pushLoc(d.name, g.lat, g.lng, d.type==='pin' ? 'PIN '+d.pin : d.addr);
+        } else {
+          addPendingLoc(d.name, d.addr || d.pin || '');
+        }
+      } catch(e) {
+        addPendingLoc(d.name, d.addr || '');
+      }
+      if (i < preview.length-1) await sleep(1100); // Nominatim: 1 req/sec
+    }
+  }
+
+  load(false);
+  preview = [];
+  document.getElementById('prev').style.display = 'none';
+  document.getElementById('import-btn').style.display = 'none';
+  fitMap();
+}
+
+// ── PASTE INPUT ───────────────────────────────────────
+async function parsePaste() {
+  const raw = document.getElementById('in-paste').value.trim();
+  if (!raw) { toast('Nothing to paste', 'e'); return; }
+
+  const lines = raw.split('\n').filter(l => l.trim());
+  const parsed = [];
+
+  // ── Full Address Mode ──────────────────────────────
+  if (pasteMode === 'fulladdr') {
+    for (const line of lines) {
+      if (!line.trim()) continue;
+      const name = extractNameFromAddr(line);
+      parsed.push({ name, type: 'addr', addr: line.trim() });
+    }
+
+  // ── Structured Mode ────────────────────────────────
+  } else {
+    for (const line of lines) {
+      const parts = line.split(/[,\t]/).map(p => p.trim()).filter(p => p);
+      if (!parts.length) continue;
+
+      // Single column: hust a pincode or address
+      if (parts.length === 1) {
+        const val = parts[0];
+        if (/^\d{6}$/.test(val)) parsed.push({ name: 'PIN ' + val, type: 'pin', pin: val });
+        else                       parsed.push({ name: val, type: 'addr', addr: val });
+        continue;
+      }
+
+      // Two or more columns
+      const name = parts[0];
+      const c2 = parts[1], c3 = parts[2] || '';
+      const f2 = parseFloat(c2), f3 = parseFloat(c3);
+      const isCoords = !isNaN(f2) && !isNaN(f3) && c3 !== '' && f2>=-90 && f2<=90 && f3>=-180 && f3<=180;
+      const isPin    = /^\d{6}$/.test(c2);
+
+      if (isCoords)   parsed.push({ name, type: 'coords', lat:f2, lng:f3, label:`${f2.toFixed(4)}, ${f3.toFixed(4)}` });
+      else if (isPin) parsed.push({ name, type: 'pin', pin: c2 });
+      else            parsed.push({ name, type: 'addr', addr: c2 + (c3 ? ', '+c3 : '') });
+    }
+  }
+
+  if (!parsed.length) { toast('No valid lines found', 'e'); return; }
+  load(true, `Processing 1/${parsed.length}...`);
+
+  for (let i = 0; i < parsed.length; i++) {
+    const d = parsed[i];
+    load(true, `Geocoding ${i+1}/${parsed.length}: ${d.name.substring(0,30)}...`);
+
+    if (d.type === 'coords') {
+      pushLoc(d.name, d.lat, d.lng, d.label);
+    } else if (d.type === 'pin') {
+      try {
+        const g = await geocodePin(d.pin);
+        pushLoc(d.name, g.lat, g.lng, 'PIN ' + d.pin);
+      } catch(_) {
+        addPendingLoc(d.name, 'PIN ' + d.pin);
+      }
+      if (i < parsed.length-1) await sleep(1200);
+    } else {
+      const g = await smartGeocode(d.addr);
+      if (g) pushLoc(d.name, g.lat, g.lng, d.addr);
+      else   addPendingLoc(d.name, d.addr);
+      if (i < parsed.length-1) await sleep(1200);
+    }
+  }
+
+  load(false);
+  document.getElementById('in-paste').value = '';
+  fitMap();
+}
+
+// ── HAVERSINE ─────────────────────────────────────────
+function haversine(lat1, lon1, lat2, lon2) {
+  const R = 6371, r = Math.PI/180;
+  const dLat = (lat2-lat1)*r, dLon = (lon2-lon1)*r;
+  const a = Math.sin(dLat/2)**2 + Math.cos(lat1*r)*Math.cos(lat2*r)*Math.sin(dLon/2)**2;
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+}
+
+function distMatrix(arr) {
+  return arr.map((a,i) => arr.map((b,j) => i===j ? 0 : haversine(a.lat,a.lng,b.lat,b.lng)));
+}
+
+// ── DISTANCE MATRIX DISPLAY ───────────────────────────
+function showMatrix() {
+  const placed = locs.filter(l => !l.pending);
+  if (placed.length < 2) { toast('Need ≥2 placed locations', 'e'); return; }
+  const M = distMatrix(placed), n = placed.length;
+  // Use placed instead of locs below
+  const locs_ref = placed;
+
+  const shortName = s => s.length > 10 ? s.slice(0,9)+'…' : s;
+  let html = '<div style="overflow-x:auto"><table class="mt"><thead><tr><th></th>';
+  locs_ref.forEach(l => html += `<th title="${l.name}">${shortName(l.name)}</th>`);
+  html += '</tr></thead><tbody>';
+  for (let i = 0; i < n; i++) {
+    html += `<tr><th style="text-align:right;padding-right:8px" title="${locs_ref[i].name}">${shortName(locs_ref[i].name)}</th>`;
+    for (let j = 0; j < n; j++) {
+      if (i===j) { html += `<td class="dg">—</td>`; continue; }
+      const d = M[i][j];
+      html += `<td>${d<1?(d*1000).toFixed(0)+' m':d.toFixed(1)+' km'}</td>`;
+    }
+    html += '</tr>';
+  }
+  html += '</tbody></table></div>';
+  html += `<p style="margin-top:8px;font-size:10px;color:#475569">Straight-line distances. Road distances are typically 20–40% longer.</p>`;
+
+  document.getElementById('rp-title').textContent = '📊 Distance Matrix (straight-line)';
+  document.getElementById('rp-body').innerHTML = html;
+  document.getElementById('rp').style.display = 'block';
+}
+
+// ── TSP OPTIMIZATION ──────────────────────────────────
+function nearestNeighbor(M, start) {
+  const n = M.length, visited = new Set([start]), route = [start];
+  let cur = start;
+  while (visited.size < n) {
+    let best = Infinity, next = -1;
+    for (let j = 0; j < n; j++) {
+      if (!visited.has(j) && M[cur][j] < best) { best = M[cur][j]; next = j; }
+    }
+    visited.add(next); route.push(next); cur = next;
+  }
+  return route;
+}
+
+function routeDist(r, M) {
+  let d = 0;
+  for (let i = 0; i < r.length-1; i++) d += M[r[i]][r[i+1]];
+  return d;
+}
+
+function twoOpt(route, M) {
+  let best = [...route], improved = true, iters = 0;
+  while (improved && iters++ < 500) {
+    improved = false;
+    for (let i = 0; i < best.length-1; i++) {
+      for (let j = i+2; j < best.length; j++) {
+        const cand = [...best.slice(0,i+1), ...best.slice(i+1,j+1).reverse(), ...best.slice(j+1)];
+        if (routeDist(cand, M) < routeDist(best, M) - 0.01) { best = cand; improved = true; }
+      }
+    }
+  }
+  return best;
+}
+
+async function optimizeRoute() {
+  const placed = locs.filter(l => !l.pending);
+  if (placed.length < 2) { toast('Need ≥2 placed locations', 'e'); return; }
+  if (placed.length > 100) { toast('Max 100 locations for optimization', 'e'); return; }
+  if (locs.some(l => l.pending)) toast(`ℹ️ ${locs.filter(l=>l.pending).length} unplaced location(s) skipped`, 'i', 3000);
+  load(true, 'Optimizing route…');
+  await sleep(30);
+
+  const M = distMatrix(placed);
+  // Temporarily swap locs reference for drawRoute / showRouteResult
+  const _locs = locs;
+  locs = placed;
+
+  let bestRoute = null, bestD = Infinity;
+  for (let s = 0; s < placed.length; s++) {
+    let r = nearestNeighbor(M, s);
+    if (placed.length <= 30) r = twoOpt(r, M);
+    const d = routeDist(r, M);
+    if (d < bestD) { bestD = d; bestRoute = r; }
+  }
+  load(true, 'Getting road route from OSRM…');
+  const roadInfo = await drawRoute(bestRoute);
+  locs = _locs; // restore full locs array
+  load(false);
+
+  showRouteResult(bestRoute, M, bestD, roadInfo, placed);
+  const distLabel = roadInfo.roadDist ? `Road: ${roadInfo.roadDist} km` : `Crow-fly: ${bestD.toFixed(1)} km`;
+  toast(`Route optimized! ${distLabel}`, 's', 4000);
+}
+
+async function drawRoute(route) {
+  rLayer.clearLayers();
+  const waypoints = route.map(i => locs[i]);
+  let roadDist = null, roadDuration = null;
+
+  try {
+    // OSRM road routing — actual roads, not aerial straight lines
+    const coords = waypoints.map(w => `${w.lng.toFixed(6)},${w.lat.toFixed(6)}`).join(';');
+    const url = `https://router.project-osrm.org/route/v1/driving/${coords}?overview=full&geometries=geojson`;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 20000);
+    const res = await fetch(url, { signal: controller.signal });
+    clearTimeout(timer);
+    const data = await res.json();
+
+    if (data.code === 'Ok' && data.routes && data.routes[0]) {
+      const r = data.routes[0];
+      roadDist     = (r.distance / 1000).toFixed(1);
+      roadDuration = r.duration; // seconds
+
+      // Draw actual road path
+      L.geoJSON(r.geometry, {
+        style: { color: '#0ea5e9', weight: 4, opacity: 0.9 }
+      }).addTo(rLayer);
+
+      // Direction arrows every ~15 coords along the path
+      const coords2 = r.geometry.coordinates;
+      const step = Math.max(1, Math.floor(coords2.length / 12));
+      for (let i = step; i < coords2.length - 1; i += step) {
+        const [lng1,lat1] = coords2[i-1], [lng2,lat2] = coords2[i];
+        const angle = Math.atan2(lng2-lng1, lat2-lat1) * 180 / Math.PI;
+        L.marker([lat2, lng2], {
+          icon: L.divIcon({
+            html: `<div style="transform:rotate(${angle}deg);color:#38bdf8;font-size:14px;line-height:1">▲</div>`,
+            className:'', iconSize:[14,14], iconAnchor:[7,7]
+          }), interactive: false
+        }).addTo(rLayer);
+      }
+    } else {
+      throw new Error('OSRM returned: ' + (data.message || data.code));
+    }
+  } catch(e) {
+    console.warn('Road routing failed, falling back to straight lines:', e.message);
+    toast('Road routing unavailable — showing straight lines', 'i', 4000);
+    for (let i = 0; i < waypoints.length - 1; i++) {
+      const a = waypoints[i], b = waypoints[i+1];
+      L.polyline([[a.lat,a.lng],[b.lat,b.lng]], {
+        color:'#f59e0b', weight:3, opacity:.8, dashArray:'8,5'
+      }).addTo(rLayer);
+    }
+  }
+
+  // Visit-order labels at each stop
+  waypoints.forEach((w, i) => {
+    L.marker([w.lat, w.lng], {
+      icon: L.divIcon({
+        html: `<div style="background:#1e293b;color:#38bdf8;border:2px solid #0ea5e9;width:20px;height:20px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:800;box-shadow:0 1px 4px rgba(0,0,0,.5)">${i+1}</div>`,
+        className:'', iconSize:[20,20], iconAnchor:[10,10]
+      }), interactive: false, zIndexOffset: 500
+    }).addTo(rLayer);
+  });
+
+  map.fitBounds(L.latLngBounds(waypoints.map(w => [w.lat, w.lng])), { padding:[50,50] });
+  return { roadDist, roadDuration };
+}
+
+function showRouteResult(route, M, total, roadInfo, locsRef) {
+  locsRef = locsRef || locs;
+  const steps = [];
+  for (let i = 0; i < route.length-1; i++) {
+    const a = locsRef[route[i]], b = locsRef[route[i+1]];
+    steps.push({ a, b, num:i+1, d: M[route[i]][route[i+1]] });
+  }
+
+  const hasRoad = roadInfo && roadInfo.roadDist;
+  let html = `<div class="stats">`;
+  if (hasRoad) {
+    const durSec = roadInfo.roadDuration;
+    const durMin = Math.round(durSec / 60);
+    const durStr = durMin >= 60 ? `${Math.floor(durMin/60)}h ${durMin%60}m` : `${durMin}m`;
+    html += `
+    <div class="stat"><div class="v">${roadInfo.roadDist}</div><div class="l">Road km</div></div>
+    <div class="stat"><div class="v">~${durStr}</div><div class="l">Drive time</div></div>
+    <div class="stat"><div class="v">${route.length}</div><div class="l">Stops</div></div>`;
+  } else {
+    const hrs = total / 60;
+    html += `
+    <div class="stat"><div class="v">${total.toFixed(1)}</div><div class="l">Crow-fly km</div></div>
+    <div class="stat"><div class="v">${route.length}</div><div class="l">Stops</div></div>
+    <div class="stat"><div class="v">~${hrs<1?(hrs*60).toFixed(0)+'m':(hrs.toFixed(1)+'h')}</div><div class="l">Est. @60km/h</div></div>`;
+  }
+  html += `</div>
+  <div style="font-size:10px;color:#64748b;margin-bottom:8px">Optimal visit order (nearest-neighbor + 2-opt):</div>`;
+
+  html += steps.map(s => `
+    <div class="rs">
+      <span style="background:${s.a.color}22;color:${s.a.color};padding:2px 7px;border-radius:4px;font-weight:600;font-size:12px">${s.num}. ${s.a.name}</span>
+      <span style="color:#334155">→</span>
+      <span style="background:${s.b.color}22;color:${s.b.color};padding:2px 7px;border-radius:4px;font-weight:600;font-size:12px">${s.b.name}</span>
+      <span class="rd">${s.d.toFixed(1)} km</span>
+    </div>
+  `).join('');
+
+  // Ordered list for copy
+  html += `<div style="margin-top:10px;padding:8px;background:#0f172a;border-radius:6px">
+    <div style="font-size:10px;color:#64748b;margin-bottom:5px">Visit order:</div>
+    <div style="font-size:12px;color:#94a3b8">${route.map((i,pos) => `${pos+1}. ${locsRef[i].name}`).join(' → ')}</div>
+  </div>
+  <p style="margin-top:8px;font-size:10px;color:#475569">Straight-line distances used. Road distances ~20–40% longer. Estimated at 60 km/h avg.</p>`;
+
+  document.getElementById('rp-title').textContent = '🚀 Optimized Route';
+  document.getElementById('rp-body').innerHTML = html;
+  document.getElementById('rp').style.display = 'block';
+}
+
+// ── PROJECT SAVE / LOAD ───────────────────────────────
+let currentProject = { name: 'Untitled Project', creator: '', savedAt: null };
+
+function updateProjBar() {
+  document.getElementById('proj-name').textContent = currentProject.name;
+  document.getElementById('proj-creator').textContent =
+    currentProject.creator ? `by ${currentProject.creator}` +
+    (currentProject.savedAt ? ` · ${new Date(currentProject.savedAt).toLocaleDateString('en-IN')}` : '') : '';
+  const dot = document.getElementById('proj-dot');
+  dot.className = 'proj-dot ' + (currentProject.savedAt ? 'saved' : 'unsaved');
+  dot.title = currentProject.savedAt ? 'Saved' : 'Unsaved changes';
+}
+
+function toggleProjEdit() {
+  const row = document.getElementById('proj-edit-row');
+  const open = row.classList.toggle('open');
+  if (open) {
+    document.getElementById('pe-name').value    = currentProject.name === 'Untitled Project' ? '' : currentProject.name;
+    document.getElementById('pe-creator').value = currentProject.creator;
+    document.getElementById('pe-name').focus();
+  }
+}
+
+function applyProjEdit() {
+  const name    = document.getElementById('pe-name').value.trim();
+  const creator = document.getElementById('pe-creator').value.trim();
+  if (name) currentProject.name = name;
+  if (creator) currentProject.creator = creator;
+  currentProject.savedAt = null; // mark unsaved after rename
+  document.getElementById('proj-edit-row').classList.remove('open');
+  updateProjBar();
+  // Persist creator name for next session
+  try { if (creator) localStorage.setItem('iro_default_creator', creator); } catch(_) {}
+}
+
+function saveProjectJSON() {
+  if (!locs.length) { toast('No locations to save', 'e'); return; }
+  currentProject.savedAt = new Date().toISOString();
+  updateProjBar();
+  const data = {
+    version: 1,
+    appName: 'India Route Optimizer',
+    project: currentProject.name,
+    creator: currentProject.creator,
+    savedAt: currentProject.savedAt,
+    locationCount: locs.filter(l => !l.pending).length,
+    locations: locs.map(l => ({
+      id: l.id, name: l.name, lat: l.lat, lng: l.lng,
+      label: l.label, color: l.color, pending: l.pending || false
+    }))
+  };
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const a    = document.createElement('a');
+  a.href     = URL.createObjectURL(blob);
+  a.download = `${currentProject.name.replace(/[^a-z0-9]/gi, '_')}_${currentProject.creator || 'project'}.json`;
+  a.click();
+  toast(`✓ Saved: ${a.download}`, 's', 4000);
+}
+
+function loadProjectFile(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  e.target.value = '';
+  const reader = new FileReader();
+  reader.onload = ev => {
+    try {
+      const data = JSON.parse(ev.target.result);
+      if (!data.locations || !Array.isArray(data.locations))
+        throw new Error('Not a valid Route Optimizer project file');
+      if (locs.length && !confirm(`This will replace your ${locs.length} current location(s). Continue?`)) return;
+      // Restore project
+      currentProject.name    = data.project || 'Loaded Project';
+      currentProject.creator = data.creator || '';
+      currentProject.savedAt = data.savedAt || null;
+      locs = data.locations.map(l => ({ ...l }));
+      renderList(); renderMarkers(); clearRoute();
+      if (locs.filter(x => !x.pending).length) fitMap();
+      updateProjBar();
+      toast(`✓ Loaded: "${currentProject.name}" by ${currentProject.creator || 'unknown'} · ${locs.length} locations`, 's', 5000);
+    } catch(err) {
+      toast('Load failed: ' + err.message, 'e');
+    }
+  };
+  reader.readAsText(file);
+}
+
+// ── OVERPASS API (POI FETCH) ──────────────────────────
+const POI_ICONS = {
+  fuel:'⛽', hospital:'🏥', clinic:'🏥', pharmacy:'💊', atm:'🏧', bank:'🏦',
+  supermarket:'🛒', convenience:'🏪', restaurant:'🍽️', hotel:'🏨',
+  school:'🏫', police:'👮', post_office:'📮', charging_station:'🔌'
+};
+
+// Resolve city name → bounding box via Nominatim, then use bbox for Overpass
+// Much faster and more reliable than Overpass area-name queries for Indian cities
+async function getCityBbox(cityName) {
+  const q = encodeURIComponent(cityName.trim() + ', India');
+  const r = await fetch(`https://nominatim.openstreetmap.org/search?q=${q}&format=json&limit=1`,
+    { headers: { 'User-Agent': 'IndiaRouteOptimizer/1.0 mahaveer@r2mi.in' }});
+  const d = await r.json();
+  if (!d.length || !d[0].boundingbox) throw new Error(`"${cityName}" not found on map`);
+  const [s, n, w, e] = d[0].boundingbox;
+  return `${+s},${+w},${+n},${+e}`; // south,west,north,east (Overpass format)
+}
+
+function buildOverpassQuery(tagStr, bbox, brandFilter) {
+  const [tagKey, tagVal] = tagStr.split('=');
+  const tagFilter = `["${tagKey}"="${tagVal}"]`;
+  const bFilter   = brandFilter ? `["name"~"${brandFilter.replace(/["\\/]/g,'')}",i]` : '';
+  return `[out:json][timeout:30][maxsize:5000000];
+(
+  node${tagFilter}${bFilter}(${bbox});
+  way${tagFilter}${bFilter}(${bbox});
+);
+out center;`;
+
+async function runOverpassFetch() {
+  const catEl    = document.getElementById('poi-cat');
+  const areaVal  = document.getElementById('poi-area').value.trim();
+  const brandVal = document.getElementById('poi-brand').value.trim();
+  const tagStr   = catEl.value;
+  const catLabel = catEl.options[catEl.selectedIndex].text;
+
+  const statusEl = document.getElementById('poi-status');
+  statusEl.style.display = 'block';
+  statusEl.style.color   = '#64748b';
+  statusEl.textContent   = `Starting…`;
+
+  document.getElementById('poi-results-box').style.display = 'none';
+  poiLayer.clearLayers();
+  poiResults = [];
+
+  try {
+    // Step 1: Resolve city name to bounding box (or use current map view)
+    let bbox;
+    if (areaVal) {
+      statusEl.textContent = `Finding "${areaVal}" on map…`;
+      try {
+        bbox = await getCityBbox(areaVal);
+        await sleep(1100); // Nominatim rate limit
+      } catch(e) {
+        statusEl.style.color = '#ef4444';
+        statusEl.textContent = `City not found: "${areaVal}". Check spelling or leave blank for current map view.`;
+        return;
+      }
+    } else {
+      const b = map.getBounds();
+      bbox = `${b.getSouth()},${b.getWest()},${b.getNorth()},${b.getEast()}`;
+    }
+    statusEl.textContent = `Querying OpenStreetMap for ${catLabel}${areaVal ? ' in '+areaVal : ''}… (may take 15–30 sec)`;
+
+    const query = buildOverpassQuery(tagStr, bbox, brandVal);
+    // Try multiple endpoints — GET request avoids CORS preflight issues
+    const ENDPOINTS = [
+      'https://overpass-api.de/api/interpreter',
+      'https://overpass.kumi.systems/api/interpreter',
+      'https://lz4.overpass-api.de/api/interpreter'
+    ];
+    let res, lastErr;
+    for (const endpoint of ENDPOINTS) {
+      try {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 65000);
+        // Use GET with encoded query — avoids CORS preflight blocks
+        res = await fetch(`${endpoint}?data=${encodeURIComponent(query)}`, { signal: controller.signal });
+        clearTimeout(timer);
+        if (res.ok) break;
+        lastErr = `HTTP ${res.status}`;
+      } catch(e) {
+        lastErr = e.message;
+        res = null;
+      }
+    }
+    if (!res || !res.ok) throw new Error(lastErr || 'All Overpass endpoints failed');
+    const data = await res.json();
+
+    poiResults = (data.elements || []).map(el => ({
+      lat:   el.lat   || el.center?.lat,
+      lng:   el.lon   || el.center?.lon,
+      name:  el.tags?.name || el.tags?.['name:en'] || el.tags?.operator || el.tags?.brand || 'Unnamed',
+      type:  el.tags?.amenity || el.tags?.shop || el.tags?.tourism || el.tags?.highway || '',
+      brand: el.tags?.brand || el.tags?.operator || ''
+    })).filter(el => el.lat && el.lng);
+
+    if (!poiResults.length) {
+      statusEl.textContent = `No results found. Try a broader area or different category.`;
+      return;
+    }
+
+    // Limit to 300 to avoid overwhelming the map
+    const cap = 300;
+    const capped = poiResults.length > cap;
+    if (capped) poiResults = poiResults.slice(0, cap);
+
+    statusEl.textContent = `Found ${poiResults.length}${capped?' (showing first '+cap+')':''} locations`;
+
+    // Plot on map as purple diamonds
+    poiResults.forEach((p, idx) => {
+      const icon = POI_ICONS[p.type] || '📍';
+      L.marker([p.lat, p.lng], {
+        icon: L.divIcon({
+          html: `<div style="background:#7c3aed;color:#fff;width:22px;height:22px;border-radius:4px;display:flex;align-items:center;justify-content:center;font-size:11px;border:2px solid #c4b5fd;box-shadow:0 1px 4px rgba(0,0,0,.5)">${icon}</div>`,
+          className:'', iconSize:[22,22], iconAnchor:[11,11]
+        })
+      })
+      .bindPopup(`<b>${p.name}</b><br><small>${p.type}${p.brand?' · '+p.brand:''}</small><br><small>${p.lat.toFixed(5)}, ${p.lng.toFixed(5)}</small>`)
+      .addTo(poiLayer);
+    });
+
+    // Fit map to results
+    map.fitBounds(L.latLngBounds(poiResults.map(p => [p.lat, p.lng])), { padding:[40,40] });
+
+    // Show result list
+    document.getElementById('poi-count').textContent = `${poiResults.length} found${capped?' (capped at '+cap+')':''}`;
+    const tagKey = tagStr.split('=')[1];
+    const icon   = POI_ICONS[tagKey] || '📍';
+    document.getElementById('poi-items').innerHTML = poiResults.slice(0, 50).map((p, i) =>
+      `<div class="poi-result">
+        <span style="font-size:14px">${icon}</span>
+        <div style="flex:1;min-width:0">
+          <div class="poi-name">${p.name}</div>
+          <div class="poi-type">${p.lat.toFixed(4)}, ${p.lng.toFixed(4)}</div>
+        </div>
+        <button class="btn bp bsm" onclick="addSinglePOI(${i})">+</button>
+      </div>`
+    ).join('') + (poiResults.length > 50 ? `<div style="font-size:11px;color:#64748b;padding:6px">…and ${poiResults.length-50} more. Use "+ Add All" to import all.</div>` : '');
+
+    document.getElementById('poi-results-box').style.display = 'block';
+
+  } catch(e) {
+    statusEl.style.color = '#ef4444';
+    statusEl.textContent = `Error: ${e.message}. Overpass may be overloaded — try again in a minute.`;
+    console.error('Overpass error:', e);
+  }
+}
+
+function addSinglePOI(idx) {
+  const p = poiResults[idx];
+  if (!p) return;
+  const tagKey = document.getElementById('poi-cat').value.split('=')[1];
+  const icon = POI_ICONS[tagKey] || '';
+  pushLoc(`${icon} ${p.name}`.trim(), p.lat, p.lng, `${p.type} · ${p.lat.toFixed(4)}, ${p.lng.toFixed(4)}`);
+}
+
+async function addAllPOIs() {
+  if (!poiResults.length) return;
+  const tagKey = document.getElementById('poi-cat').value.split('=')[1];
+  const icon = POI_ICONS[tagKey] || '';
+  let added = 0;
+  for (const p of poiResults) {
+    pushLoc(`${icon} ${p.name}`.trim(), p.lat, p.lng, `${p.type} · ${p.lat.toFixed(4)}, ${p.lng.toFixed(4)}`);
+    added++;
+  }
+  toast(`✓ Added ${added} POI locations`, 's', 3000);
+  clearPOIResults();
+}
+
+function clearPOIResults() {
+  poiResults = [];
+  poiLayer.clearLayers();
+  document.getElementById('poi-results-box').style.display = 'none';
+  document.getElementById('poi-status').style.display = 'none';
+}
+
+// ── CLEAR ────────────────────────────────────────────
+function clearAll() {
+  if (locs.length && !confirm(`Remove all ${locs.length} locations?`)) return;
+  locs = []; preview = [];
+  pendingPlacement = null;
+  map.getContainer().style.cursor = '';
+  document.getElementById('place-banner').style.display = 'none';
+  renderList();
+  mLayer.clearLayers(); rLayer.clearLayers(); poiLayer.clearLayers();
+  poiResults = [];
+  document.getElementById('rp').style.display = 'none';
+  document.getElementById('prev').style.display = 'none';
+  document.getElementById('import-btn').style.display = 'none';
+  document.getElementById('poi-results-box').style.display = 'none';
+  document.getElementById('poi-status').style.display = 'none';
+  toast('Cleared', 'i');
+}
+</script>
+</body>
+</html>
